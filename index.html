@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#C12C2D">
+<title>Compras Express</title>
+<style>
+  html, body { margin: 0; background: #F5F4F2; }
+  body { min-height: 100vh; display: flex; align-items: center; justify-content: center; font-family: 'Open Sans', system-ui, -apple-system, sans-serif; color: #6F6A64; }
+  .carga { text-align: center; font-weight: 600; font-size: 16px; line-height: 1.5; padding: 30px; max-width: 420px; }
+  .rueda { width: 54px; height: 54px; margin: 0 auto 14px; border-radius: 50%; border: 6px solid #FDEEDF; border-top-color: #C12C2D; animation: gira .8s linear infinite; }
+  .carga b { display: block; color: #333; font-size: 20px; margin-bottom: 6px; }
+  .carga button { margin-top: 16px; border: 0; background: #C12C2D; color: #fff; font: 700 16px system-ui, sans-serif; padding: 12px 24px; border-radius: 999px; }
+  @keyframes gira { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="carga" id="carga"><div class="rueda"></div>Cargando…</div>
+<script>
+/* Página propia de Compras Express para las guías aéreas.
+   Trae la pantalla desde Apps Script SIN la sesión de Google: por eso abre aunque el celular tenga varias cuentas de Google.
+   Links (la clave va después del #, así no viaja a GitHub):
+     …/#ck=CLAVE_DEL_CLIENTE      cada cliente sube sus guías
+     …/#v=firmas&k=CLAVE          guías por firmar
+   Si algún día cambia el link de la app web (una implementación nueva), se cambia la línea de API. */
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbwb6Kuy3nZ5Ke8ua5cxP8uaz9K8VQ1l1J0yqa2lsvT24020r2CrGsI9yhQnow-agKgU/exec';
+  var caja = document.getElementById('carga');
+  var q = new URLSearchParams((location.hash || '').replace(/^#/, '') || (location.search || '').replace(/^\?/, ''));
+  var ck = q.get('ck') || '', k = q.get('k') || '';
+  function aviso(titulo, texto, boton) {
+    caja.innerHTML = '<b></b><span></span>' + (boton ? '<br><button type="button">Intentar de nuevo</button>' : '');
+    caja.querySelector('b').textContent = titulo; caja.querySelector('span').textContent = texto;
+    if (boton) caja.querySelector('button').onclick = function () { caja.innerHTML = '<div class="rueda"></div>Cargando…'; cargar(0); };
+  }
+  if (!ck && !k) { aviso('Link incompleto', 'Abrí el link completo que te mandó Compras Express.'); return; }
+  var consulta = ck ? 'v=cliente&ck=' + encodeURIComponent(ck) : 'v=tablero&k=' + encodeURIComponent(k);
+  function cargar(intento) {
+    fetch(API + '?formato=pagina&' + consulta, { credentials: 'omit', redirect: 'follow' })
+      .then(function (r) { return r.text(); })
+      .then(function (html) {
+        if (html.indexOf('CXP-LINK-INVALIDO') === 0) { aviso('Este link no es válido', ck ? 'Pedile tu link a Compras Express.' : 'Pedí el link correcto a administración.'); return; }
+        if (html.indexOf('<!--CXP-PAGINA-->') !== 0) throw new Error('respuesta inesperada');
+        html = html.split('"__API__"').join(JSON.stringify(API));
+        document.open(); document.write(html); document.close();
+      })
+      .catch(function () {
+        if (intento < 2) { setTimeout(function () { cargar(intento + 1); }, 1500); return; }
+        aviso('No se pudo cargar', 'Revisá tu internet y probá de nuevo.', true);
+      });
+  }
+  cargar(0);
+})();
+</script>
+</body>
+</html>
